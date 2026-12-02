@@ -276,6 +276,18 @@ fn view_controls(model: Model) -> Element(Msg) {
       event.on_input(SetSpeed),
       event.on_change(SetSpeed),
     ]),
+    // canvas.mjs records the visible canvas when this ordinary DOM button is
+    // pressed. Keeping this outside the evaluator means it works for every
+    // drawing, including students' own extension demos.
+    html.button(
+      [
+        attr.id("record-demo"),
+        attr.class("record-demo"),
+        attr.attribute("type", "button"),
+        attr.attribute("title", "Download a 16-second canvas demonstration"),
+      ],
+      [html.text("Record demo")],
+    ),
   ])
 }
 
