@@ -19,6 +19,8 @@ let clock = 0; // the drawing's time, in tenths of a second, in [0, endClock]
 let lastTs = 0;
 let running = false;
 let framesWithoutCanvas = 0;
+let demoRecorder = null;
+let demoTimer = null;
 
 const TENTHS_PER_SECOND = 10;
 // How many frames (about 10 seconds' worth) to wait for the canvas to appear
@@ -73,6 +75,85 @@ export function setSpeed(r) {
 // Jump the animation back to the start (empty canvas).
 export function resetClock() {
   clock = 0;
+}
+
+// Download a compact, self-contained video of the currently running drawing.
+// This is deliberately implemented next to the canvas, rather than in the
+// evaluator: it records any valid drawing without changing its interpretation.
+// The animation advances normally while the clip is captured, and we briefly
+// vary the shape slider so a recording also demonstrates that control.
+function recordDemo() {
+  if (!findCanvas() || demoRecorder || !canvas.captureStream || !window.MediaRecorder) {
+    return;
+  }
+
+  const button = document.getElementById("record-demo");
+  const shapeSlider = document.getElementById("shape-slider");
+  const originalShape = shapeSlider ? shapeSlider.value : null;
+  const type = MediaRecorder.isTypeSupported("video/mp4")
+    ? "video/mp4"
+    : MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+      ? "video/webm;codecs=vp9"
+      : "video/webm";
+  const chunks = [];
+  const stream = canvas.captureStream(30);
+
+  try {
+    demoRecorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5_000_000 });
+  } catch (_error) {
+    // A few browsers accept only their default MediaRecorder type.
+    demoRecorder = new MediaRecorder(stream);
+  }
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Recording…";
+  }
+
+  demoRecorder.ondataavailable = event => {
+    if (event.data.size > 0) chunks.push(event.data);
+  };
+  demoRecorder.onstop = () => {
+    const blob = new Blob(chunks, { type: demoRecorder.mimeType || type });
+    const extension = blob.type.includes("mp4") ? "mp4" : "webm";
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `animator-extension-demo.${extension}`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    stream.getTracks().forEach(track => track.stop());
+    demoRecorder = null;
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Record demo";
+    }
+  };
+
+  // Reset before beginning so every download shows the paths drawing in.
+  resetClock();
+  demoRecorder.start(250);
+  const moveShape = value => {
+    if (!shapeSlider) return;
+    shapeSlider.value = value;
+    shapeSlider.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  window.setTimeout(() => moveShape("20"), 4_000);
+  window.setTimeout(() => moveShape("85"), 8_000);
+  window.setTimeout(() => moveShape(originalShape), 12_000);
+  demoTimer = window.setTimeout(() => {
+    if (demoRecorder && demoRecorder.state !== "inactive") demoRecorder.stop();
+    demoTimer = null;
+  }, 16_000);
+}
+
+// Lustre owns the virtual DOM, so a delegated listener survives its redraws.
+// The guard preserves Node-based evaluator tests, where no DOM exists.
+if (typeof document !== "undefined") {
+  document.addEventListener("click", event => {
+    if (event.target instanceof Element && event.target.id === "record-demo") {
+      recordDemo();
+    }
+  });
 }
 
 function frame(ts) {
