@@ -1,0 +1,14 @@
+My extension is called **Celestial Signal Art**. It gives the Animator a small
+set of composable primitives for drawing animated, color-coded maps of orbits,
+stars, and connecting signals. `ColorLine` is a normal line with a palette
+number, so a program can distinguish paths without depending on the app's
+automatic color rotation. `Orbit` draws a smooth-looking closed ring around a
+center point, and `Star` draws a ten-cornered, alternating-radius starburst.
+All three shapes remain ordinary `Path` values, so their timing and thickness
+work exactly like existing lines. A palette number selects one of several
+high-contrast neon colors, making layered drawings legible as they animate.
+This lets users write short programs for solar systems, constellations, radar
+displays, or network diagrams instead of only collections of straight lines.
+The renderer turns the new shapes into polylines before they reach the canvas,
+so the existing reveal animation still shows each orbit or star being traced
+over time.
